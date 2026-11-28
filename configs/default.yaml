@@ -1,0 +1,157 @@
+# =============================================================================
+# FER-WKELM-RFO -- konfigurasi utama. Semua parameter eksperimen berada di sini.
+# Path relatif diartikan relatif terhadap root proyek (folder yang memuat README.md).
+# =============================================================================
+
+project:
+  seed: 42                      # seed global (split, RFO, subsampling, Optuna)
+  log_level: INFO
+
+paths:
+  raw_dataset: data/raw/fer2013         # lokasi FER2013 (ubah di sini bila berbeda)
+  processed_dir: data/processed
+  features_dir: data/features
+  splits_dir: data/splits
+  metadata_dir: data/metadata
+  models_dir: models
+  results_dir: results
+  figures_dir: results/figures
+
+dataset:
+  # "auto": deteksi otomatis. Pilihan lain: "folder" atau "csv".
+  format: auto
+  # Format folder:  <raw_dataset>/<train_dir>/<kelas>/*.png  dan  <raw_dataset>/<test_dir>/<kelas>/*.png
+  train_dir: train
+  test_dir: test
+  # Format CSV (fer2013.csv: kolom emotion,pixels,Usage)
+  csv_file: fer2013.csv
+  csv_train_usages: [Training]
+  csv_test_usages: [PublicTest, PrivateTest]   # = test resmi (3589 + 3589)
+  image_extensions: [".png", ".jpg", ".jpeg", ".bmp"]
+  # Nama folder -> label kanonik. Pemetaan dilakukan lewat NAMA kelas (bukan urutan alfabet!)
+  # karena urutan alfabet folder Kaggle (neutral=4, sad=5, surprise=6) berbeda dari urutan kanonik.
+  class_names: [Angry, Disgust, Fear, Happy, Sad, Surprise, Neutral]   # indeks 0..6
+  folder_aliases:
+    angry: Angry
+    anger: Angry
+    disgust: Disgust
+    fear: Fear
+    happy: Happy
+    happiness: Happy
+    sad: Sad
+    sadness: Sad
+    surprise: Surprise
+    neutral: Neutral
+  expected_image_size: 48       # resolusi asli FER2013 (peringatan jika berbeda)
+
+split:
+  val_fraction: 0.1             # validation diambil dari TRAIN resmi (stratified)
+  split_file: split_seed{seed}.json
+  # Subsampel stratified (untuk laptop 8 GB). null = pakai semua data.
+  # Mode "full"  -> pakai semua gambar utk ekstraksi fitur.
+  # Mode "subsample" -> batasi jumlah gambar per split (tetap stratified).
+  subsample:
+    train: 6000
+    val: 1500
+    test: 2000
+
+preprocessing:
+  input_size: 224
+  grayscale_to_rgb: true        # gambar gray diduplikasi menjadi 3 kanal
+  clahe:
+    enabled: true
+    clip_limit: 2.0
+    tile_grid_size: 8
+  face_detection:
+    enabled: false              # FER2013 sudah berupa crop wajah 48x48 -> default MATI
+    method: haar                # "haar" (bawaan OpenCV) atau "mtcnn" (opsional, paket 'mtcnn')
+    min_confidence: 0.90        # hanya MTCNN
+    margin: 0.10                # perluasan bbox relatif
+    haar_scale_factor: 1.1
+    haar_min_neighbors: 5
+    haar_min_size: 30
+    haar_cascade_path: null     # opsional: path kustom haarcascade_frontalface_default.xml
+  # Preprocessing webcam: deteksi wajah WAJIB (frame penuh), lalu pipeline yang sama dengan training.
+  webcam_face_detection:
+    method: haar
+    min_confidence: 0.90
+    margin: 0.10
+    haar_scale_factor: 1.1
+    haar_min_neighbors: 5
+    haar_min_size: 60
+    haar_cascade_path: null
+
+features:
+  backbone: EfficientNetB0
+  weights: imagenet             # "imagenet" atau null (acak; hanya untuk uji)
+  pooling: avg                  # Global Average Pooling -> 1280 dimensi
+  feature_dim: 1280
+  batch_size: 32                # turunkan ke 16 bila RAM terbatas
+  fine_tune: false              # tidak ada fine-tuning (eksperimen tambahan, belum diimplementasikan)
+  device: auto                  # auto | cpu | gpu
+
+wkelm:
+  kernel: rbf
+  weighting: w2                 # w1 | w2 | none  (Zong et al., 2013)
+  golden_ratio: 0.618
+  feature_normalization: standardize   # standardize | l2 | none (fit pada train)
+  target_coding: pm1            # +1/-1 (sesuai Zong et al.)
+  # Parameter default (tanpa optimisasi, untuk ablasi "tanpa RFO"). gamma "scale" = 1/(d * var)
+  default_C: 1.0
+  default_gamma: scale
+  # Jumlah sampel training maksimum untuk KELM (memori O(N^2)).
+  # 6000 -> ~0.3 GB (float64). null = semua (butuh RAM besar, lihat README).
+  max_train_samples: 6000
+  dtype: float64
+  temperature_calibration: true # temperature scaling pada VALIDATION utk skor->probabilitas
+
+rfo:
+  population_size: 10
+  iterations: 12
+  # Pencarian dalam skala log10
+  C_range: [-2.0, 4.0]          # C ∈ [1e-2, 1e4]
+  gamma_range: [-5.0, -1.0]     # gamma ∈ [1e-5, 1e-1]
+  objective: macro_f1
+  # Parameter algoritma (Połap & Woźniak, 2021)
+  mu_threshold: 0.75            # peluang mendekati mangsa jika mu > 0.75 (Pers. 6)
+  a_max: 0.2                    # a ∈ (0, 0.2) (Pers. 7)
+  local_step_scale: 1.0         # pengali langkah lokal (1.0 = persis pers. 8)
+  reproduction_threshold: 0.45  # k >= 0.45 -> nomad baru, selain itu reproduksi alpha (Pers. 11)
+  replace_fraction: 0.05        # fraksi terburuk yang diganti tiap iterasi
+  normalize_space: true         # bekerja pada [0,1]^D lalu dipetakan ke batas log10
+
+baselines:
+  # Anggaran evaluasi optimizer disamakan dengan jumlah evaluasi yang dipakai RFO.
+  svm_trials: 20                # evaluasi untuk SVM RBF (Optuna TPE)
+  softmax_C_grid: [0.001, 0.01, 0.1, 1.0, 10.0]
+  softmax_max_iter: 300
+  svm_C_range: [-2.0, 3.0]
+  svm_gamma_range: [-5.0, -1.0]
+  class_weight_for_baselines: balanced   # balanced | null
+
+ablation:
+  clahe_variant_dir: variant_noclahe     # subfolder di features_dir
+  variants: [rfo_vs_grid_vs_optuna, classifiers, clahe, class_weighting, rfo_vs_default]
+
+robustness:
+  max_test_samples: 600
+  batch_size: 32
+  perturbations:
+    brightness:  {enabled: true, levels: [-60, -30, 30, 60]}        # offset intensitas
+    contrast:    {enabled: true, levels: [0.5, 0.75, 1.5, 2.0]}     # pengali kontras
+    occlusion:   {enabled: true, levels: [0.15, 0.25, 0.40]}        # fraksi sisi kotak oklusi
+    gaussian_noise: {enabled: true, levels: [5, 15, 30]}            # sigma
+    blur:        {enabled: true, levels: [3, 5]}                    # ukuran kernel
+  # Dataset eksternal (opsional). Mapping kelas HARUS eksplisit; kelas tak terpetakan dilewati.
+  external:
+    enabled: false
+    path: data/raw/external
+    label_map: {}               # contoh: {"anger": "Angry", "happiness": "Happy"}
+
+app:
+  min_face_size: 60
+  max_faces: 5
+  host: 127.0.0.1
+  port: 7860
+  camera_index: 0
+  stream_every_n_frames: 1

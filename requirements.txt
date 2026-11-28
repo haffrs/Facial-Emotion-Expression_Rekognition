@@ -1,0 +1,16 @@
+# Python 3.10 - 3.12. Gunakan virtual environment (lihat README).
+numpy>=1.26
+scipy>=1.11
+pandas>=2.0
+scikit-learn>=1.3
+PyYAML>=6.0
+opencv-python>=4.8,<5   # <5: wheel OpenCV 5.x tidak membawa Haar cascade. Server tanpa GUI: opencv-python-headless<5
+matplotlib>=3.7
+seaborn>=0.13
+tensorflow>=2.15         # EfficientNetB0 (Keras). Versi CPU-only: tensorflow-cpu
+optuna>=3.4
+gradio>=4.44
+tqdm>=4.66
+pytest>=7.4
+# OPSIONAL (deteksi wajah MTCNN; tidak diwajibkan, default memakai Haar Cascade bawaan OpenCV):
+# mtcnn>=1.0

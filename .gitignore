@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+*.egg-info/
+# Virtual env
+.venv/
+venv/
+env/
+# Dataset (tempatkan sendiri)
+data/raw/fer2013/*
+!data/raw/fer2013/.gitkeep
+# Artefak hasil pipeline (dihasilkan saat dijalankan)
+data/processed/*
+data/features/*
+data/splits/*.json
+data/metadata/*.json
+models/*.npz
+models/*.json
+results/**/*.png
+results/**/*.json
+results/**/*.csv
+!**/.gitkeep
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/
