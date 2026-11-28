@@ -51,9 +51,9 @@ split:
   # Mode "full"  -> pakai semua gambar utk ekstraksi fitur.
   # Mode "subsample" -> batasi jumlah gambar per split (tetap stratified).
   subsample:
-    train: 6000
-    val: 1500
-    test: 2000
+    train: 10000
+    val: 3000
+    test: null
 
 preprocessing:
   input_size: 224
@@ -101,7 +101,7 @@ wkelm:
   default_gamma: scale
   # Jumlah sampel training maksimum untuk KELM (memori O(N^2)).
   # 6000 -> ~0.3 GB (float64). null = semua (butuh RAM besar, lihat README).
-  max_train_samples: 6000
+  max_train_samples: 10000
   dtype: float64
   temperature_calibration: true # temperature scaling pada VALIDATION utk skor->probabilitas
 
@@ -109,7 +109,7 @@ rfo:
   population_size: 10
   iterations: 12
   # Pencarian dalam skala log10
-  C_range: [-2.0, 4.0]          # C ∈ [1e-2, 1e4]
+  C_range: [-2.0, 6.0]          # C ∈ [1e-2, 1e4]
   gamma_range: [-5.0, -1.0]     # gamma ∈ [1e-5, 1e-1]
   objective: macro_f1
   # Parameter algoritma (Połap & Woźniak, 2021)
