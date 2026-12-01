@@ -12,5 +12,4 @@ optuna>=3.4
 gradio>=4.44
 tqdm>=4.66
 pytest>=7.4
-# OPSIONAL (deteksi wajah MTCNN; tidak diwajibkan, default memakai Haar Cascade bawaan OpenCV):
-# mtcnn>=1.0
+mtcnn>=1.0
