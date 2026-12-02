@@ -53,8 +53,11 @@ class FaceDetector:
 
     def __init__(self, method: str = "haar", min_confidence: float = 0.9, margin: float = 0.1,
                  haar_scale_factor: float = 1.1, haar_min_neighbors: int = 5, haar_min_size: int = 30,
-                 haar_cascade_path: Optional[str] = None):
+                 haar_cascade_path: Optional[str] = None, mtcnn_pad: float = 0.0):
         self.haar_cascade_path = haar_cascade_path
+        # Padding (rasio terhadap sisi pendek) yang ditambahkan SEBELUM MTCNN. Perlu untuk gambar yang sudah berupa
+        # crop wajah (FER2013 48x48): tanpa ruang di sekeliling wajah, P-Net sering gagal. 0 = nonaktif.
+        self.mtcnn_pad = float(mtcnn_pad)
         self.method = method.lower()
         self.min_confidence = min_confidence
         self.margin = margin
@@ -70,7 +73,7 @@ class FaceDetector:
     def from_config(cls, section: Dict[str, Any]) -> "FaceDetector":
         return cls(section.get("method", "haar"), section.get("min_confidence", 0.9), section.get("margin", 0.1),
                    section.get("haar_scale_factor", 1.1), section.get("haar_min_neighbors", 5),
-                   section.get("haar_min_size", 30), section.get("haar_cascade_path"))
+                   section.get("haar_min_size", 30), section.get("haar_cascade_path"), section.get("mtcnn_pad", 0.0))
 
     def _find_haar_file(self) -> str:
         """Cari file cascade: path kustom (konfigurasi) -> bawaan OpenCV 4.x -> models/. OpenCV 5.x pip TIDAK membawanya."""
@@ -126,10 +129,16 @@ class FaceDetector:
                 rgb = cv2.cvtColor(rgb, cv2.COLOR_GRAY2RGB)
             elif not rgb_input:
                 rgb = cv2.cvtColor(rgb, cv2.COLOR_BGR2RGB)
+            pad = int(round(min(H, W) * self.mtcnn_pad)) if self.mtcnn_pad > 0 else 0
+            if pad > 0:
+                rgb = cv2.copyMakeBorder(rgb, pad, pad, pad, pad, cv2.BORDER_REPLICATE)
             for d in self._get_mtcnn().detect_faces(rgb):
                 if d.get("confidence", 0) >= self.min_confidence:
                     x, y, w, h = d["box"]
-                    out.append(((int(max(x, 0)), int(max(y, 0)), int(w), int(h)), float(d["confidence"])))
+                    x0, y0 = max(0, int(x) - pad), max(0, int(y) - pad)          # kembalikan ke koordinat asli
+                    x1, y1 = min(W, int(x) - pad + int(w)), min(H, int(y) - pad + int(h))
+                    if x1 - x0 >= 1 and y1 - y0 >= 1:
+                        out.append(((x0, y0, x1 - x0, y1 - y0), float(d["confidence"])))
         out.sort(key=lambda t: t[0][2] * t[0][3], reverse=True)
         return [(self._expand(b, W, H), s) for b, s in out]
 
@@ -152,6 +161,8 @@ class Preprocessor:
         self.clahe_tile_grid = int(clahe_tile_grid)
         self.detector = detector
         self._clahe = None
+        self.det_total = 0   # jumlah gambar yang diproses detektor
+        self.det_ok = 0      # jumlah yang wajahnya berhasil terdeteksi
 
     @classmethod
     def from_config(cls, cfg: Dict[str, Any], clahe: Optional[bool] = None, use_detector: Optional[bool] = None) -> "Preprocessor":
@@ -187,13 +198,25 @@ class Preprocessor:
         """Crop wajah terbesar. Gagal deteksi -> gambar asli (fallback). Mengembalikan (gambar, terdeteksi)."""
         if self.detector is None:
             return gray, False
+        self.det_total += 1
         dets = self.detector.detect(gray)
         if not dets:
             return gray, False
         x, y, w, h = dets[0][0]
         if w < 8 or h < 8:
             return gray, False
+        self.det_ok += 1
         return gray[y:y + h, x:x + w], True
+
+    def reset_detection_stats(self) -> None:
+        self.det_total = 0
+        self.det_ok = 0
+
+    def detection_stats(self) -> Dict[str, Any]:
+        """Statistik deteksi wajah sejak reset terakhir (untuk laporan: berapa persen wajah berhasil dideteksi)."""
+        rate = (self.det_ok / self.det_total) if self.det_total else None
+        return {"total": self.det_total, "detected": self.det_ok, "failed": self.det_total - self.det_ok,
+                "rate": rate}
 
     def apply_clahe(self, gray: np.ndarray) -> np.ndarray:
         return self._get_clahe().apply(gray) if self.clahe_enabled else gray
