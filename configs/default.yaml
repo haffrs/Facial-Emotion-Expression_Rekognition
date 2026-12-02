@@ -63,23 +63,17 @@ preprocessing:
     clip_limit: 2.0
     tile_grid_size: 8
   face_detection:
-    enabled: false              # FER2013 sudah berupa crop wajah 48x48 -> default MATI
-    method: haar                # "haar" (bawaan OpenCV) atau "mtcnn" (opsional, paket 'mtcnn')
+    enabled: True              
+    method: mtcnn               
     min_confidence: 0.90        # hanya MTCNN
+    mtcnn_pad: 0.25             
     margin: 0.10                # perluasan bbox relatif
-    haar_scale_factor: 1.1
-    haar_min_neighbors: 5
-    haar_min_size: 30
-    haar_cascade_path: null     # opsional: path kustom haarcascade_frontalface_default.xml
   # Preprocessing webcam: deteksi wajah WAJIB (frame penuh), lalu pipeline yang sama dengan training.
   webcam_face_detection:
-    method: haar
+    method: mtcnn
     min_confidence: 0.90
     margin: 0.10
-    haar_scale_factor: 1.1
-    haar_min_neighbors: 5
-    haar_min_size: 60
-    haar_cascade_path: null
+    mtcnn_pad: 0.25
 
 features:
   backbone: EfficientNetB0

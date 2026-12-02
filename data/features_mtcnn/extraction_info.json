@@ -1,0 +1,39 @@
+{
+  "mode": "subsample",
+  "clahe": true,
+  "face_detection": "mtcnn",
+  "stats": {
+    "train": {
+      "n": 7000,
+      "seconds": 866.1205767999636,
+      "face_detection": {
+        "total": 7000,
+        "detected": 5985,
+        "failed": 1015,
+        "rate": 0.855
+      }
+    },
+    "val": {
+      "n": 2871,
+      "seconds": 356.43813679995947,
+      "face_detection": {
+        "total": 2871,
+        "detected": 2449,
+        "failed": 422,
+        "rate": 0.8530128874956461
+      }
+    },
+    "test": {
+      "n": 3000,
+      "seconds": 371.61483430000953,
+      "face_detection": {
+        "total": 3000,
+        "detected": 2536,
+        "failed": 464,
+        "rate": 0.8453333333333334
+      }
+    }
+  },
+  "feature_dim": 1280,
+  "weights": "imagenet"
+}

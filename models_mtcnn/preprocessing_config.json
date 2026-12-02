@@ -1,0 +1,13 @@
+{
+  "input_size": 224,
+  "clahe": {
+    "enabled": true,
+    "clip_limit": 2.0,
+    "tile_grid_size": 8
+  },
+  "face_detection": {
+    "method": "mtcnn",
+    "margin": 0.1
+  },
+  "output_range": "[0, 255] float32 RGB (normalisasi dilakukan oleh EfficientNetB0)"
+}

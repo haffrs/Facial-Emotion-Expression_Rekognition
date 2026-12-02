@@ -34,12 +34,19 @@ def main():
         if args.mode == "subsample":
             lim = cfg["split"]["subsample"].get(split)
             idx = idx[stratified_subsample(src.labels[idx], lim, seed)]
+        pre.reset_detection_stats()
         with Timer() as t:
             X, y = extract_features(src, idx, pre, extractor, bs)
         save_features(out_dir, split, X, y)
         stats[split] = {"n": int(len(y)), "seconds": t.elapsed}
         log.info("%s: X=%s, y=%s (%.1fs)", split, X.shape, y.shape, t.elapsed)
-    save_json({"mode": args.mode, "clahe": pre.clahe_enabled, "stats": stats, "feature_dim": extractor.feature_dim,
+        if pre.detector is not None:
+            ds = pre.detection_stats()
+            stats[split]["face_detection"] = ds
+            log.info("Deteksi wajah (%s) [%s]: %d/%d berhasil (%.1f%%); %d gagal -> memakai gambar utuh",
+                     pre.detector.method, split, ds["detected"], ds["total"], 100 * (ds["rate"] or 0), ds["failed"])
+    save_json({"mode": args.mode, "clahe": pre.clahe_enabled,
+               "face_detection": None if pre.detector is None else pre.detector.method, "stats": stats, "feature_dim": extractor.feature_dim,
                "weights": cfg["features"]["weights"]}, resolve_path(out_dir) / "extraction_info.json")
     save_json(pre.config_dict(), resolve_path(cfg["paths"]["models_dir"]) / "preprocessing_config.json")
     log.info("Selesai. Fitur di %s", resolve_path(out_dir))
