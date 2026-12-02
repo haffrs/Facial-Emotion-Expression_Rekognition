@@ -1,0 +1,2 @@
+model,accuracy,precision_macro,recall_macro,f1_macro,precision_weighted,recall_weighted,f1_weighted,roc_auc_ovr_macro
+WKELM+RFO,0.526,0.4957033690161686,0.4894573587570467,0.4893573019618374,0.5190507209770011,0.526,0.520434586678217,0.8045436194221347
