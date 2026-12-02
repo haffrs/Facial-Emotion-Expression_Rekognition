@@ -86,3 +86,43 @@ def plot_train_vs_test(train_m: Dict[str, Any], test_m: Dict[str, Any], path,
     ax.legend()
     ax.grid(axis="y", alpha=0.3)
     return _save(fig, path)
+
+def plot_class_counts(rows: List[Dict[str, Any]], class_names: List[str], path,
+                      title: str = "Jumlah data per kelas yang digunakan") -> Path:
+    """rows: dict per (split, kelas) berisi 'split','kelas','diambil','dicoba','terdeteksi' (terdeteksi=None bila tanpa deteksi)."""
+    splits = []
+    for r in rows:
+        if r["split"] not in splits:
+            splits.append(r["split"])
+    x = np.arange(len(class_names))
+    w = 0.8 / max(1, len(splits))
+    has_det = any(r.get("terdeteksi") is not None for r in rows)
+    fig, axes = plt.subplots(1, 2 if has_det else 1, figsize=(13 if has_det else 7.5, 4.8), squeeze=False)
+    ax = axes[0, 0]
+    for i, sp in enumerate(splits):
+        vals = [next(r["diambil"] for r in rows if r["split"] == sp and r["kelas"] == n) for n in class_names]
+        bars = ax.bar(x + (i - (len(splits) - 1) / 2) * w, vals, w, label=sp)
+        for b, v in zip(bars, vals):
+            ax.text(b.get_x() + b.get_width() / 2, v, str(v), ha="center", va="bottom", fontsize=7, rotation=90)
+    ax.set_xticks(x)
+    ax.set_xticklabels(class_names, fontsize=8)
+    ax.set_ylabel("Jumlah gambar")
+    ax.set_title(title)
+    ax.legend()
+    ax.grid(axis="y", alpha=0.3)
+    if has_det:
+        ax2 = axes[0, 1]
+        for i, sp in enumerate(splits):
+            vals = []
+            for n in class_names:
+                r = next(r for r in rows if r["split"] == sp and r["kelas"] == n)
+                vals.append(100.0 * r["terdeteksi"] / r["dicoba"] if r.get("terdeteksi") is not None and r["dicoba"] else 0.0)
+            ax2.bar(x + (i - (len(splits) - 1) / 2) * w, vals, w, label=sp)
+        ax2.set_xticks(x)
+        ax2.set_xticklabels(class_names, fontsize=8)
+        ax2.set_ylim(0, 105)
+        ax2.set_ylabel("Wajah terdeteksi (%)")
+        ax2.set_title("Tingkat keberhasilan deteksi wajah per kelas")
+        ax2.legend()
+        ax2.grid(axis="y", alpha=0.3)
+    return _save(fig, path)

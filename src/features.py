@@ -92,12 +92,13 @@ class EfficientNetExtractor:
 
 def extract_features(source: FERSource, indices: Sequence[int], preprocessor: Preprocessor,
                      extractor: FeatureExtractor, batch_size: int = 32,
-                     progress: bool = True) -> Tuple[np.ndarray, np.ndarray]:
+                     progress: bool = True, return_flags: bool = False):
     """Ekstraksi berbatch. Mengembalikan (X float32 [N, D], y int64 [N]). RAM = O(batch)."""
     indices = np.asarray(indices, dtype=np.int64)
     N = len(indices)
     X = np.empty((N, extractor.feature_dim), dtype=np.float32)
     y = source.labels[indices].copy()
+    flags = np.ones(N, dtype=bool)   # True = wajah terdeteksi (atau deteksi tidak dipakai)
     iterator = range(0, N, batch_size)
     if progress:
         try:
@@ -110,9 +111,10 @@ def extract_features(source: FERSource, indices: Sequence[int], preprocessor: Pr
         imgs = [source.get_image(int(i)) for i in indices[s:e]]
         batch = preprocessor.process_batch(imgs, already_cropped=preprocessor.detector is None)
         X[s:e] = extractor.extract(batch)
+        flags[s:e] = preprocessor.last_batch_detected
     if not np.isfinite(X).all():
         raise FloatingPointError("Fitur mengandung NaN/Inf.")
-    return X, y
+    return (X, y, flags) if return_flags else (X, y)
 
 
 def save_features(out_dir: str | Path, split: str, X: np.ndarray, y: np.ndarray) -> None:

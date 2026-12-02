@@ -163,6 +163,8 @@ class Preprocessor:
         self._clahe = None
         self.det_total = 0   # jumlah gambar yang diproses detektor
         self.det_ok = 0      # jumlah yang wajahnya berhasil terdeteksi
+        self.last_detected = True            # status deteksi gambar terakhir (True bila tidak perlu deteksi)
+        self.last_batch_detected: List[bool] = []   # status deteksi per gambar pada process_batch terakhir
 
     @classmethod
     def from_config(cls, cfg: Dict[str, Any], clahe: Optional[bool] = None, use_detector: Optional[bool] = None) -> "Preprocessor":
@@ -224,8 +226,10 @@ class Preprocessor:
     def __call__(self, img: np.ndarray, rgb_input: bool = True, already_cropped: bool = False) -> np.ndarray:
         """img: uint8 gray (H,W) atau 3 kanal. Keluaran: float32 (S, S, 3) rentang [0, 255]."""
         gray = to_gray(img, rgb_input)
+        self.last_detected = True
         if not already_cropped:
-            gray, _ = self.crop_face(gray)
+            gray, det = self.crop_face(gray)
+            self.last_detected = bool(det) if self.detector is not None else True
         gray = self.apply_clahe(gray)
         interp = cv2.INTER_CUBIC if gray.shape[0] < self.input_size else cv2.INTER_AREA
         gray = cv2.resize(gray, (self.input_size, self.input_size), interpolation=interp)
@@ -233,4 +237,9 @@ class Preprocessor:
         return np.clip(rgb, 0.0, 255.0)
 
     def process_batch(self, images: List[np.ndarray], **kw) -> np.ndarray:
-        return np.stack([self(im, **kw) for im in images], axis=0)
+        outs, flags = [], []
+        for im in images:
+            outs.append(self(im, **kw))
+            flags.append(self.last_detected)
+        self.last_batch_detected = flags
+        return np.stack(outs, axis=0)
