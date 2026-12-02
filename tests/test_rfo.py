@@ -62,4 +62,4 @@ def test_nonfinite_fitness_is_handled():
 def test_from_config(cfg):
     opt = RedFoxOptimizer.from_config(cfg)
     assert opt.n == cfg["rfo"]["population_size"] and opt.iterations == cfg["rfo"]["iterations"]
-    assert np.allclose(opt.lo, [-2.0, -5.0]) and np.allclose(opt.hi, [4.0, -1.0])
+    assert np.allclose(opt.lo, [-2.0, -5.0]) and np.allclose(opt.hi, [6.0, -1.0])

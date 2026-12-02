@@ -54,8 +54,8 @@ def test_same_pipeline_for_batch_and_single():
 
 def test_from_config_and_invalid_detector(cfg):
     p = Preprocessor.from_config(cfg)
-    assert p.input_size == 224 and p.detector is None
-    assert Preprocessor.from_config(cfg, use_detector=True).detector.method == "haar"
+    assert p.input_size == 224 and p.detector is not None and p.detector.method == "mtcnn"
+    assert Preprocessor.from_config(cfg, use_detector=False).detector is None
     assert Preprocessor.from_config(cfg, clahe=False).clahe_enabled is False
     with pytest.raises(ValueError):
         FaceDetector("yolo")
